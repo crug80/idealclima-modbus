@@ -6,6 +6,7 @@ from modbus_connection import ModbusUnit
 from modbus_connection.model import UpdateReport, enum
 
 from .base import (
+    DEFAULT_MESSAGE_SPACING,
     BaseIdealclimaDevice,
     BaseIdealclimaReadings,
     BaseIdealclimaSettings,
@@ -26,9 +27,19 @@ class IkaroSettings(BaseIdealclimaSettings):
 class IkaroHW(BaseIdealclimaDevice[IkaroReadings, IkaroSettings]):
     """Comfosplit IKARO HW fan coil unit."""
 
-    def __init__(self, unit: ModbusUnit) -> None:
+    def __init__(
+        self,
+        unit: ModbusUnit,
+        *,
+        message_spacing: float = DEFAULT_MESSAGE_SPACING,
+    ) -> None:
         """Initialize an IKARO HW device bound to a ModbusUnit."""
-        super().__init__(unit, IkaroReadings(unit), IkaroSettings(unit))
+        super().__init__(
+            unit,
+            IkaroReadings(unit),
+            IkaroSettings(unit),
+            message_spacing=message_spacing,
+        )
         self._last_fan_speed: FanSpeed = FanSpeed.AUTO
         self._known_fan_speed: FanSpeed | None = None
 

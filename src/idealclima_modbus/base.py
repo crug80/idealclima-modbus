@@ -14,6 +14,8 @@ from modbus_connection.model import (
 
 from .enums import FanSpeed
 
+DEFAULT_MESSAGE_SPACING = 0.05
+
 
 class BaseIdealclimaReadings(Component):
     """Common input registers shared by Idealclima fan coil units."""
@@ -27,7 +29,7 @@ class BaseIdealclimaSettings(Component):
     """Common holding registers shared by Idealclima fan coil units."""
 
     register_space = "holding"
-    max_gap = 0
+    max_gap = 1
 
     power = boolean(28301, writable=True, force_fc16=True)
     fan_speed = enum(28303, FanSpeed, signed=True, writable=True, force_fc16=True)
@@ -48,9 +50,17 @@ class BaseIdealclimaDevice[
     readings: R
     settings: S
 
-    def __init__(self, unit: ModbusUnit, readings: R, settings: S) -> None:
+    def __init__(
+        self,
+        unit: ModbusUnit,
+        readings: R,
+        settings: S,
+        *,
+        message_spacing: float = DEFAULT_MESSAGE_SPACING,
+    ) -> None:
         """Initialize the device with a shared Modbus unit and its components."""
         super().__init__(unit)
+        unit.set_message_spacing(message_spacing)
         self.readings = readings
         self.settings = settings
 
