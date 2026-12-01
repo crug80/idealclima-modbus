@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
 from modbus_connection.mock import MockModbusUnit, WriteEvent
 
-from idealclima_modbus import FanSpeed, IkaroHW, IkaroMode
+from idealclima_modbus import DEFAULT_MESSAGE_SPACING, FanSpeed, IkaroHW, IkaroMode
 
 
 @pytest.mark.asyncio
@@ -203,3 +205,35 @@ async def test_ikaro_power_on_does_not_rewrite_already_active_fan(
     assert mock_modbus_unit.holding[28301] == 1
     assert mock_modbus_unit.holding[28303] == FanSpeed.LOW
     assert [event.address for event in events] == [28301]
+
+
+@pytest.mark.asyncio
+async def test_ikaro_block_pooling_and_message_spacing(
+    mock_modbus_unit: MockModbusUnit,
+) -> None:
+    """Verify IKARO pools contiguous registers and configures RS-485 spacing."""
+    device = IkaroHW(mock_modbus_unit)
+    assert mock_modbus_unit.message_spacing == DEFAULT_MESSAGE_SPACING
+
+    with (
+        patch.object(
+            mock_modbus_unit,
+            "read_input_registers",
+            wraps=mock_modbus_unit.read_input_registers,
+        ) as read_input,
+        patch.object(
+            mock_modbus_unit,
+            "read_holding_registers",
+            wraps=mock_modbus_unit.read_holding_registers,
+        ) as read_holding,
+    ):
+        await device.async_update()
+
+    assert [call.args for call in read_input.call_args_list] == [(46801, 1)]
+    assert [call.args for call in read_holding.call_args_list] == [
+        (28301, 3),
+        (28310, 2),
+    ]
+
+    IkaroHW(mock_modbus_unit, message_spacing=0.0)
+    assert mock_modbus_unit.message_spacing == 0.0

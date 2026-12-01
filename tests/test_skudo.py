@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
 from modbus_connection.mock import MockModbusUnit, WriteEvent
 
 from idealclima_modbus import (
+    DEFAULT_MESSAGE_SPACING,
     FanSpeed,
     SkudoDCInverter,
     SkudoMode,
@@ -173,3 +176,37 @@ async def test_skudo_timer_validation(mock_modbus_unit: MockModbusUnit) -> None:
 
     with pytest.raises(ValueError, match="between 0 and 11"):
         await device.async_set_timer_on_hours(-1)
+
+
+@pytest.mark.asyncio
+async def test_skudo_block_pooling_and_message_spacing(
+    mock_modbus_unit: MockModbusUnit,
+) -> None:
+    """Verify SKUDO pools input/holding blocks and configures RS-485 spacing."""
+    device = SkudoDCInverter(mock_modbus_unit)
+    assert mock_modbus_unit.message_spacing == DEFAULT_MESSAGE_SPACING
+
+    with (
+        patch.object(
+            mock_modbus_unit,
+            "read_input_registers",
+            wraps=mock_modbus_unit.read_input_registers,
+        ) as read_input,
+        patch.object(
+            mock_modbus_unit,
+            "read_holding_registers",
+            wraps=mock_modbus_unit.read_holding_registers,
+        ) as read_holding,
+    ):
+        await device.async_update()
+
+    assert [call.args for call in read_input.call_args_list] == [(46801, 10)]
+    assert [call.args for call in read_holding.call_args_list] == [
+        (28301, 17),
+        (28319, 1),
+        (28322, 3),
+        (28327, 1),
+    ]
+
+    SkudoDCInverter(mock_modbus_unit, message_spacing=0.0)
+    assert mock_modbus_unit.message_spacing == 0.0
