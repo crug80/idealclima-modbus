@@ -9,6 +9,7 @@ from modbus_connection.mock import MockModbusUnit, WriteEvent
 
 from idealclima_modbus import (
     DEFAULT_MESSAGE_SPACING,
+    DEFAULT_TIMEOUT,
     FanSpeed,
     SkudoDCInverter,
     SkudoMode,
@@ -185,6 +186,7 @@ async def test_skudo_block_pooling_and_message_spacing(
     """Verify SKUDO pools input/holding blocks and configures RS-485 spacing."""
     device = SkudoDCInverter(mock_modbus_unit)
     assert mock_modbus_unit.message_spacing == DEFAULT_MESSAGE_SPACING
+    assert mock_modbus_unit.required_timeout == DEFAULT_TIMEOUT
 
     with (
         patch.object(
@@ -208,5 +210,9 @@ async def test_skudo_block_pooling_and_message_spacing(
         (28327, 1),
     ]
 
-    SkudoDCInverter(mock_modbus_unit, message_spacing=0.0)
+    SkudoDCInverter(mock_modbus_unit, message_spacing=0.0, timeout=3.0)
     assert mock_modbus_unit.message_spacing == 0.0
+    assert mock_modbus_unit.required_timeout == 3.0
+
+    SkudoDCInverter(mock_modbus_unit, timeout=None)
+    assert mock_modbus_unit.required_timeout is None

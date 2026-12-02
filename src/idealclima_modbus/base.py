@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 from modbus_connection import ModbusUnit
 from modbus_connection.model import (
     Component,
     Device,
+    Raw,
     UpdateReport,
     boolean,
     enum,
@@ -15,6 +18,8 @@ from modbus_connection.model import (
 from .enums import FanSpeed
 
 DEFAULT_MESSAGE_SPACING = 0.05
+DEFAULT_TIMEOUT = 2.0
+ALL_COMPONENTS: tuple[str, ...] = ("readings", "settings")
 
 
 class BaseIdealclimaReadings(Component):
@@ -29,7 +34,6 @@ class BaseIdealclimaSettings(Component):
     """Common holding registers shared by Idealclima fan coil units."""
 
     register_space = "holding"
-    max_gap = 1
 
     power = boolean(28301, writable=True, force_fc16=True)
     fan_speed = enum(28303, FanSpeed, signed=True, writable=True, force_fc16=True)
@@ -57,10 +61,12 @@ class BaseIdealclimaDevice[
         settings: S,
         *,
         message_spacing: float = DEFAULT_MESSAGE_SPACING,
+        timeout: float | None = DEFAULT_TIMEOUT,
     ) -> None:
         """Initialize the device with a shared Modbus unit and its components."""
         super().__init__(unit)
         unit.set_message_spacing(message_spacing)
+        unit.require_timeout(timeout)
         self.readings = readings
         self.settings = settings
 
@@ -74,7 +80,11 @@ class BaseIdealclimaDevice[
 
     async def async_update(self) -> UpdateReport:
         """Poll both readings and settings."""
-        return await self.async_poll(("readings", "settings"))
+        return await self.async_poll(ALL_COMPONENTS)
+
+    async def async_read_raw(self, names: Iterable[str] = ALL_COMPONENTS) -> Raw:
+        """Read every named sub-system undecoded, for diagnostics."""
+        return await super().async_read_raw(names)
 
     async def _async_set_power(self, enabled: bool, *, stop_fan: bool) -> None:
         """Set unit power and optionally stop the fan when turning off."""

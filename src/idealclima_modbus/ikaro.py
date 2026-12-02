@@ -7,6 +7,7 @@ from modbus_connection.model import UpdateReport, enum
 
 from .base import (
     DEFAULT_MESSAGE_SPACING,
+    DEFAULT_TIMEOUT,
     BaseIdealclimaDevice,
     BaseIdealclimaReadings,
     BaseIdealclimaSettings,
@@ -17,9 +18,13 @@ from .enums import FanSpeed, IkaroMode
 class IkaroReadings(BaseIdealclimaReadings):
     """Input registers for Comfosplit IKARO HW."""
 
+    register_ranges = ((46801, 46801),)
+
 
 class IkaroSettings(BaseIdealclimaSettings):
     """Holding registers for Comfosplit IKARO HW."""
+
+    register_ranges = ((28301, 28303), (28310, 28311))
 
     mode = enum(28302, IkaroMode, signed=True, writable=True, force_fc16=True)
 
@@ -32,6 +37,7 @@ class IkaroHW(BaseIdealclimaDevice[IkaroReadings, IkaroSettings]):
         unit: ModbusUnit,
         *,
         message_spacing: float = DEFAULT_MESSAGE_SPACING,
+        timeout: float | None = DEFAULT_TIMEOUT,
     ) -> None:
         """Initialize an IKARO HW device bound to a ModbusUnit."""
         super().__init__(
@@ -39,6 +45,7 @@ class IkaroHW(BaseIdealclimaDevice[IkaroReadings, IkaroSettings]):
             IkaroReadings(unit),
             IkaroSettings(unit),
             message_spacing=message_spacing,
+            timeout=timeout,
         )
         self._last_fan_speed: FanSpeed = FanSpeed.AUTO
         self._known_fan_speed: FanSpeed | None = None
@@ -56,13 +63,15 @@ class IkaroHW(BaseIdealclimaDevice[IkaroReadings, IkaroSettings]):
     async def async_update_settings(self) -> UpdateReport:
         """Poll holding registers and remember the active fan speed."""
         report = await super().async_update_settings()
-        self._record_fan_speed(self.settings.fan_speed)
+        if "settings" in report.updated:
+            self._record_fan_speed(self.settings.fan_speed)
         return report
 
     async def async_update(self) -> UpdateReport:
         """Poll readings and settings and remember the active fan speed."""
         report = await super().async_update()
-        self._record_fan_speed(self.settings.fan_speed)
+        if "settings" in report.updated:
+            self._record_fan_speed(self.settings.fan_speed)
         return report
 
     async def async_set_fan_speed(self, speed: FanSpeed) -> None:

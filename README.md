@@ -7,6 +7,7 @@ Async Python library for controlling Idealclima Modbus fan coil units ([**Comfos
 - **Modbus Unit Address**: Units ship with default Modbus address `15`, which only allows changing the address. **You must assign a unique address** (`1–32`) to each unit before using this library.
 - **Serial Settings**: `9600 bps`, `8N1`.
 - **Write Function**: Both models only support Modbus function `0x10` (Write Multiple Registers), which is enforced automatically via `force_fc16=True`.
+- **Timing Defaults**: Both device classes default to `message_spacing=0.05` s and `timeout=2.0` s on the `ModbusUnit` (both overridable via constructor keyword arguments; pass `timeout=None` to withdraw the timeout requirement).
 
 ## Installation
 
