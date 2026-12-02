@@ -1,0 +1,45 @@
+name: modbus-connection Latest Check
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  modbus-connection-latest:
+    name: Test against latest modbus-connection and tmodbus
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.13", "3.14"]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.3.3
+        with:
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true
+
+      - name: Sync with latest modbus-connection and tmodbus
+        run: >-
+          uv sync --all-extras --prerelease=allow
+          --upgrade-package modbus-connection
+          --upgrade-package tmodbus
+
+      - name: Print installed dependency versions
+        run: uv pip show modbus-connection tmodbus
+
+      - name: Run mypy
+        run: uv run --no-sync mypy src tests
+
+      - name: Run pytest
+        run: >-
+          uv run --no-sync pytest -v
+          --cov=idealclima_modbus
+          --cov-report=term-missing
+          --cov-fail-under=100
