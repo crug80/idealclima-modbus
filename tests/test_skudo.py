@@ -210,9 +210,9 @@ async def test_skudo_block_pooling_and_message_spacing(
         (28327, 1),
     ]
 
-    SkudoDCInverter(mock_modbus_unit, message_spacing=0.0, timeout=2.0)
+    SkudoDCInverter(mock_modbus_unit, message_spacing=0.0, timeout=3.0)
     assert mock_modbus_unit.message_spacing == 0.0
-    assert mock_modbus_unit.required_timeout == 2.0
+    assert mock_modbus_unit.required_timeout == 3.0
 
     SkudoDCInverter(mock_modbus_unit, timeout=None)
     assert mock_modbus_unit.required_timeout is None

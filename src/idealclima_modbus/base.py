@@ -18,7 +18,7 @@ from modbus_connection.model import (
 from .enums import FanSpeed
 
 DEFAULT_MESSAGE_SPACING = 0.05
-DEFAULT_TIMEOUT = 1.0
+DEFAULT_TIMEOUT = 2.0
 ALL_COMPONENTS: tuple[str, ...] = ("readings", "settings")
 
 
