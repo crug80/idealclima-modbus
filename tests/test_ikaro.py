@@ -5,9 +5,16 @@ from __future__ import annotations
 from unittest.mock import patch
 
 import pytest
+from modbus_connection import IllegalDataAddressError
 from modbus_connection.mock import MockModbusUnit, WriteEvent
 
-from idealclima_modbus import DEFAULT_MESSAGE_SPACING, FanSpeed, IkaroHW, IkaroMode
+from idealclima_modbus import (
+    DEFAULT_MESSAGE_SPACING,
+    DEFAULT_TIMEOUT,
+    FanSpeed,
+    IkaroHW,
+    IkaroMode,
+)
 
 
 @pytest.mark.asyncio
@@ -214,6 +221,7 @@ async def test_ikaro_block_pooling_and_message_spacing(
     """Verify IKARO pools contiguous registers and configures RS-485 spacing."""
     device = IkaroHW(mock_modbus_unit)
     assert mock_modbus_unit.message_spacing == DEFAULT_MESSAGE_SPACING
+    assert mock_modbus_unit.required_timeout == DEFAULT_TIMEOUT
 
     with (
         patch.object(
@@ -235,5 +243,72 @@ async def test_ikaro_block_pooling_and_message_spacing(
         (28310, 2),
     ]
 
-    IkaroHW(mock_modbus_unit, message_spacing=0.0)
+    IkaroHW(mock_modbus_unit, message_spacing=0.0, timeout=2.5)
     assert mock_modbus_unit.message_spacing == 0.0
+    assert mock_modbus_unit.required_timeout == 2.5
+
+    IkaroHW(mock_modbus_unit, timeout=None)
+    assert mock_modbus_unit.required_timeout is None
+
+
+@pytest.mark.asyncio
+async def test_ikaro_read_raw_diagnostics(mock_modbus_unit: MockModbusUnit) -> None:
+    """Verify async_read_raw() returns merged input and holding registers."""
+    mock_modbus_unit.load_raw(
+        {
+            "input": {46801: 235},
+            "holding": {
+                28301: 1,
+                28302: IkaroMode.COOL,
+                28303: FanSpeed.MEDIUM,
+                28310: 240,
+                28311: 210,
+            },
+        }
+    )
+
+    device = IkaroHW(mock_modbus_unit)
+    raw = await device.async_read_raw()
+
+    assert raw == {
+        "input": {46801: 235},
+        "holding": {
+            28301: 1,
+            28302: IkaroMode.COOL,
+            28303: FanSpeed.MEDIUM,
+            28310: 240,
+            28311: 210,
+        },
+    }
+
+
+@pytest.mark.asyncio
+async def test_ikaro_failed_settings_poll_preserves_known_fan_state(
+    mock_modbus_unit: MockModbusUnit,
+) -> None:
+    """Verify a failed settings poll does not revert _known_fan_speed to stale cache."""
+    mock_modbus_unit.load_raw(
+        {
+            "input": {46801: 220},
+            "holding": {
+                28301: 1,
+                28302: IkaroMode.COOL,
+                28303: FanSpeed.MEDIUM,
+                28310: 240,
+                28311: 210,
+            },
+        }
+    )
+
+    device = IkaroHW(mock_modbus_unit)
+    await device.async_update()
+    await device.async_set_power(False)
+
+    mock_modbus_unit.fail_read(28301, IllegalDataAddressError(2, "holding rejected"))
+    report = await device.async_update()
+    assert "readings" in report.updated
+    assert "settings" in report.failed
+
+    mock_modbus_unit.fail_read(28301, None)
+    await device.async_set_power(True)
+    assert mock_modbus_unit.holding[28303] == FanSpeed.MEDIUM

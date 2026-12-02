@@ -7,6 +7,7 @@ from modbus_connection.model import boolean, enum, gauge, integer
 
 from .base import (
     DEFAULT_MESSAGE_SPACING,
+    DEFAULT_TIMEOUT,
     BaseIdealclimaDevice,
     BaseIdealclimaReadings,
     BaseIdealclimaSettings,
@@ -24,11 +25,10 @@ def _validate_timer_hours(value: int) -> int:
 class SkudoReadings(BaseIdealclimaReadings):
     """Input registers for Radiantore SKUDO DC Inverter (46801-46810).
 
-    Uses ``max_gap = 2`` so 46801-46810 are polled in a single 0x04 request
-    while skipping 46803.
+    Polls 46801-46810 in a single 0x04 request while skipping 46803.
     """
 
-    max_gap = 2
+    register_ranges = ((46801, 46810),)
 
     coil_temperature = gauge(46802, 0.1, signed=True, unit="°C")
     fan_rpm = integer(46804, signed=True, unit="rpm")
@@ -42,6 +42,13 @@ class SkudoReadings(BaseIdealclimaReadings):
 
 class SkudoSettings(BaseIdealclimaSettings):
     """Holding registers for Radiantore SKUDO DC Inverter (28301-28327)."""
+
+    register_ranges = (
+        (28301, 28317),
+        (28319, 28319),
+        (28322, 28324),
+        (28327, 28327),
+    )
 
     mode = enum(28302, SkudoMode, signed=True, writable=True, force_fc16=True)
     key_lock = boolean(28304, writable=True, force_fc16=True)
@@ -87,6 +94,7 @@ class SkudoDCInverter(BaseIdealclimaDevice[SkudoReadings, SkudoSettings]):
         unit: ModbusUnit,
         *,
         message_spacing: float = DEFAULT_MESSAGE_SPACING,
+        timeout: float | None = DEFAULT_TIMEOUT,
     ) -> None:
         """Initialize a SKUDO DC Inverter device bound to a ModbusUnit."""
         super().__init__(
@@ -94,6 +102,7 @@ class SkudoDCInverter(BaseIdealclimaDevice[SkudoReadings, SkudoSettings]):
             SkudoReadings(unit),
             SkudoSettings(unit),
             message_spacing=message_spacing,
+            timeout=timeout,
         )
 
     async def async_set_power(self, enabled: bool, *, stop_fan: bool = False) -> None:
