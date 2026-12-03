@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "idealclima-modbus"
-version = "0.3.1"
+version = "1.0.0"
 description = "Async Modbus library for Idealclima fan coil units (Comfosplit IKARO HW and Radiantore SKUDO DC Inverter)"
 readme = "README.md"
 license = "MIT"
@@ -14,7 +14,7 @@ authors = [
 ]
 keywords = ["idealclima", "modbus", "home-assistant", "ikaro", "skudo", "hvac"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
